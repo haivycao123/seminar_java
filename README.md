@@ -138,6 +138,45 @@ Sau khi kiểm tra thành công, chạy `reset` rồi `list` để xác nhận d
 
 Nếu gặp lỗi `JAVA_HOME`, thực hiện lại bước 1. Nếu lỗi tải dependency, kiểm tra Internet hoặc cấu hình proxy Maven. Nếu H2 báo database đang được dùng, đóng kết nối database trong IDE và dừng lần chạy Java trước đó.
 
+## 8. Chạy demo CRUD, HQL và EntityManager
+
+Mở PowerShell tại thư mục chứa `pom.xml`, rồi chạy demo cần xem, ví dụ:
+
+```powershell
+Set-Location 'D:\DAIHOC\JAVA\seminar_java'
+.\mvnw.cmd compile exec:java "-Dexec.args=crud-update"
+```
+
+Thay `crud-update` bằng một trong các đối số sau:
+
+| Đối số | Demo |
+|---|---|
+| `crud` | Chạy toàn bộ CRUD, dirty checking và rollback trên bản ghi tạm. |
+| `crud-create` | Chạy riêng Create. |
+| `crud-read` | Chạy riêng Read. |
+| `crud-update` | Chạy riêng Update và dirty checking. |
+| `crud-delete` | Chạy riêng Delete. |
+| `crud-rollback` | Chạy riêng Transaction/Rollback. |
+| `hql` | Chạy toàn bộ ví dụ HQL. |
+| `hql-all` | Truy vấn tất cả sinh viên. |
+| `hql-name` | Truy vấn theo tên bằng named parameter. |
+| `hql-condition` | Truy vấn theo điều kiện tuổi. |
+| `hql-sort` | Sắp xếp sinh viên theo tuổi. |
+| `entity-manager` | So sánh thao tác đọc bằng Session và EntityManager. |
+
+**Các lệnh `crud-*` và `hql-*` xóa toàn bộ sinh viên hiện có và tạo lại bốn mẫu
+trước khi chạy.** Các lệnh `crud`, `hql`, `entity-manager` không tự reset dữ liệu;
+chỉ thêm mẫu nếu bảng rỗng.
+
+Trong IntelliJ IDEA, chạy `vn.seminar.hibernate.Main`, nhập đối số tương ứng
+vào **Program arguments** và đặt **Working directory** là thư mục gốc project.
+
+Nếu dùng cache Maven trong repository, thêm `"-Dmaven.repo.local=.maven-cache"`:
+
+```powershell
+.\mvnw.cmd "-Dmaven.repo.local=.maven-cache" compile exec:java "-Dexec.args=crud-update"
+```
+
 ## Tài liệu chính thức
 
 - [Hibernate ORM 7.4 Quick Start](https://docs.hibernate.org/orm/7.4/quickstart/html_single/)
