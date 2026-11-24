@@ -1,0 +1,9 @@
+/target/
+/data/
+/.tools/
+/.maven-cache/
+/.maven-home/
+/.seminar-build/
+/.idea/
+*.iml
+~$*.docx
