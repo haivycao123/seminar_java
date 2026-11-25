@@ -156,6 +156,24 @@ class HibernateDemoTest {
     }
 
     @Test
+    void criteriaBuildsDynamicPredicatesSafelyAndSortsResults() {
+        CriteriaDemo criteria = new CriteriaDemo(factory);
+
+        assertEquals(List.of("Chi", "An", "Bình", "Dũng"),
+                names(criteria.search(null, null, null, false)));
+        assertEquals(List.of("Dũng", "Bình"),
+                names(criteria.search(null, 21, null, true)));
+        assertEquals(List.of("An", "Bình"),
+                names(criteria.search("n", 20, 22, false)));
+        assertEquals(List.of("An"),
+                names(criteria.search("  AN  ", null, null, false)));
+        assertEquals(List.of("Chi", "An", "Bình", "Dũng"),
+                names(criteria.search("   ", null, null, false)));
+        assertTrue(criteria.search("' or 1=1 --", null, null, false).isEmpty());
+        assertEquals(4, seeder.findAll().size());
+    }
+
+    @Test
     void presentationDemosAreRepeatableAndPreserveExistingRows() {
         // Dữ liệu người dùng thêm cũng phải được giữ nguyên, không chỉ bốn mẫu.
         crud.create("Khách", "existing@demo.test", 30);
@@ -165,6 +183,7 @@ class HibernateDemoTest {
         for (int attempt = 0; attempt < 2; attempt++) {
             crud.run();
             new HqlDemo(factory).run();
+            new CriteriaDemo(factory).run();
             new EntityManagerDemo(factory).run();
             assertFalse(factory.isClosed());
             assertEquals(before, snapshot());

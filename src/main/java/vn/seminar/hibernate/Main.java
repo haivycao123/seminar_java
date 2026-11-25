@@ -3,6 +3,7 @@ package vn.seminar.hibernate;
 import org.hibernate.SessionFactory;
 import vn.seminar.hibernate.config.HibernateUtil;
 import vn.seminar.hibernate.data.DatabaseSeeder;
+import vn.seminar.hibernate.demo.CriteriaDemo;
 import vn.seminar.hibernate.demo.CrudDemo;
 import vn.seminar.hibernate.demo.EntityManagerDemo;
 import vn.seminar.hibernate.demo.HqlDemo;
@@ -24,13 +25,15 @@ public final class Main {
         String command = args.length == 0 ? "init" : args[0].toLowerCase(Locale.ROOT);
         // Bổ sung lệnh gọi các lớp demo riêng.
         if (args.length > 1 || !Set.of("init", "list", "reset", "help",
-                "crud", "hql", "entity-manager",
+                "crud", "hql", "criteria", "entity-manager",
                 "crud-create", "crud-read", "crud-update", "crud-delete", "crud-rollback",
-                "hql-all", "hql-name", "hql-condition", "hql-sort").contains(command)) {
+                "hql-all", "hql-name", "hql-condition", "hql-sort",
+                "criteria-all", "criteria-age", "criteria-dynamic").contains(command)) {
             throw new IllegalArgumentException(
-                    "Lệnh hợp lệ: init, list, reset, help, crud, hql, entity-manager, "
+                    "Lệnh hợp lệ: init, list, reset, help, crud, hql, criteria, entity-manager, "
                             + "crud-create, crud-read, crud-update, crud-delete, crud-rollback, "
-                            + "hql-all, hql-name, hql-condition, hql-sort.");
+                            + "hql-all, hql-name, hql-condition, hql-sort, "
+                            + "criteria-all, criteria-age, criteria-dynamic.");
         }
         if (command.equals("help")) {
             printHelp();
@@ -73,6 +76,19 @@ public final class Main {
                     seeder.reset();
                     new HqlDemo(factory).sortStudents();
                 }
+                // ===== DEMO CRITERIA API =====
+                case "criteria-all" -> {
+                    seeder.reset();
+                    new CriteriaDemo(factory).showAllWithCriteria();
+                }
+                case "criteria-age" -> {
+                    seeder.reset();
+                    new CriteriaDemo(factory).filterByAgeDemo();
+                }
+                case "criteria-dynamic" -> {
+                    seeder.reset();
+                    new CriteriaDemo(factory).filterDynamicCombinedDemo();
+                }
                 // Giữ lệnh tổng hợp cũ: seed khi rỗng, không tự reset dữ liệu đã có.
                 case "crud" -> {
                     seeder.seedIfEmpty();
@@ -81,6 +97,10 @@ public final class Main {
                 case "hql" -> {
                     seeder.seedIfEmpty();
                     new HqlDemo(factory).run();
+                }
+                case "criteria" -> {
+                    seeder.seedIfEmpty();
+                    new CriteriaDemo(factory).run();
                 }
                 case "entity-manager" -> {
                     seeder.seedIfEmpty();
@@ -110,10 +130,13 @@ public final class Main {
         // Hướng dẫn các lệnh demo bổ sung.
         System.out.println("crud  : Demo Create, Read, Dirty Checking, Rollback, Delete trên bản ghi tạm.");
         System.out.println("hql   : Demo select all, named parameter, điều kiện và order by.");
+        System.out.println("criteria : Demo Criteria API lọc động (CriteriaBuilder, CriteriaQuery, Root, Predicate).");
         System.out.println("entity-manager : So sánh cùng thao tác READ bằng Session và EntityManager.");
         System.out.println("crud-create / crud-read / crud-update / crud-delete / crud-rollback:");
         System.out.println("      Mỗi lệnh RESET toàn bộ bảng về 4 mẫu, rồi chạy riêng một demo CRUD.");
         System.out.println("hql-all / hql-name / hql-condition / hql-sort:");
         System.out.println("      Mỗi lệnh RESET toàn bộ bảng về 4 mẫu, rồi chạy riêng một ví dụ HQL.");
+        System.out.println("criteria-all / criteria-age / criteria-dynamic:");
+        System.out.println("      Mỗi lệnh RESET toàn bộ bảng về 4 mẫu, rồi chạy riêng một ví dụ Criteria API.");
     }
 }

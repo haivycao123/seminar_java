@@ -162,10 +162,14 @@ Thay `crud-update` bằng một trong các đối số sau:
 | `hql-name` | Truy vấn theo tên bằng named parameter. |
 | `hql-condition` | Truy vấn theo điều kiện tuổi. |
 | `hql-sort` | Sắp xếp sinh viên theo tuổi. |
+| `criteria` | Chạy toàn bộ ví dụ Criteria API (lọc động). |
+| `criteria-all` | Criteria không bộ lọc, sắp xếp theo tuổi. |
+| `criteria-age` | Criteria lọc `minAge = 21`, sắp xếp giảm dần. |
+| `criteria-dynamic` | Criteria kết hợp tên chứa `'n'` và tuổi `20..22`. |
 | `entity-manager` | So sánh thao tác đọc bằng Session và EntityManager. |
 
-**Các lệnh `crud-*` và `hql-*` xóa toàn bộ sinh viên hiện có và tạo lại bốn mẫu
-trước khi chạy.** Các lệnh `crud`, `hql`, `entity-manager` không tự reset dữ liệu;
+**Các lệnh `crud-*`, `hql-*` và `criteria-*` xóa toàn bộ sinh viên hiện có và tạo lại bốn mẫu
+trước khi chạy.** Các lệnh `crud`, `hql`, `criteria`, `entity-manager` không tự reset dữ liệu;
 chỉ thêm mẫu nếu bảng rỗng.
 
 Trong IntelliJ IDEA, chạy `vn.seminar.hibernate.Main`, nhập đối số tương ứng
