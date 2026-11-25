@@ -9,26 +9,64 @@ import org.hibernate.Transaction;
 import vn.seminar.hibernate.data.DatabaseSeeder;
 import vn.seminar.hibernate.entity.Student;
 
+import java.util.Objects;
+
 /** Cùng một thao tác READ bằng Session của Hibernate và EntityManager chuẩn JPA. */
 public final class EntityManagerDemo {
     private final SessionFactory factory;
+    private final DemoConsole console;
 
     public EntityManagerDemo(SessionFactory factory) {
+        this(factory, new DemoConsole(false));
+    }
+
+    public EntityManagerDemo(SessionFactory factory, DemoConsole console) {
         this.factory = factory;
+        this.console = console;
     }
 
     public void run() {
-        System.out.println("\n=== HIBERNATE SESSION vs JPA ENTITYMANAGER ===");
+        console.title("SESSION VÀ ENTITYMANAGER");
         // Lấy id đang tồn tại, không giả định id luôn là 1.
         Long id = new DatabaseSeeder(factory).findAll().stream()
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("Bảng rỗng; hãy chạy init hoặc reset."))
                 .getId();
         // Hai ví dụ nhận CÙNG id, cùng entity, cùng DB và đều chỉ đọc.
-        printStudent("Hibernate Session", sessionExample(id));
-        printStudent("JPA EntityManager", entityManagerExample(id));
-        System.out.println("Session là API riêng của Hibernate; EntityManager là API chuẩn JPA.");
-        System.out.println("Hibernate là JPA provider trong cả hai ví dụ này.");
+        console.code("Yêu cầu: Đọc cùng sinh viên có ID = " + id + ".");
+        console.section("HIBERNATE SESSION");
+        console.code("session.find(Student.class, id)");
+        Student nativeResult;
+        var sessionSql = console.captureSql();
+        try (sessionSql) {
+            nativeResult = sessionExample(id);
+        }
+        console.student(nativeResult);
+        console.sql(sessionSql);
+
+        console.section("JPA ENTITYMANAGER");
+        console.code("entityManager.find(Student.class, id)");
+        Student jpaResult;
+        var jpaSql = console.captureSql();
+        try (jpaSql) {
+            jpaResult = entityManagerExample(id);
+        }
+        console.student(jpaResult);
+        console.sql(jpaSql);
+
+        // So sánh dữ liệu thật, không chỉ in sẵn kết luận "KHỚP".
+        DemoConsole.require(nativeResult != null && jpaResult != null
+                && Objects.equals(nativeResult.getId(), jpaResult.getId())
+                && Objects.equals(nativeResult.getName(), jpaResult.getName())
+                && Objects.equals(nativeResult.getEmail(), jpaResult.getEmail())
+                && Objects.equals(nativeResult.getAge(), jpaResult.getAge()),
+                "Hai API trả về dữ liệu khác nhau.");
+        console.section("ĐỐI CHIẾU");
+        console.code("Cùng ID, tên, email và tuổi: KHỚP");
+        console.points("Session: API riêng của Hibernate.",
+                "EntityManager: API chuẩn JPA.",
+                "Hibernate là provider đang thực thi cả hai ví dụ.");
+        console.success();
     }
 
     public Student sessionExample(Long id) {
@@ -84,12 +122,4 @@ public final class EntityManagerDemo {
         // phần thao tác qua EntityManager phía trên dùng API Jakarta Persistence.
     }
 
-    private static void printStudent(String api, Student student) {
-        if (student == null) {
-            System.out.println(api + ": không tìm thấy sinh viên.");
-            return;
-        }
-        System.out.printf("%s: id=%d | %s | %s | tuổi=%d%n",
-                api, student.getId(), student.getName(), student.getEmail(), student.getAge());
-    }
 }

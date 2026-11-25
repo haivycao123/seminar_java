@@ -5,6 +5,7 @@ import vn.seminar.hibernate.config.HibernateUtil;
 import vn.seminar.hibernate.data.DatabaseSeeder;
 import vn.seminar.hibernate.demo.CriteriaDemo;
 import vn.seminar.hibernate.demo.CrudDemo;
+import vn.seminar.hibernate.demo.DemoConsole;
 import vn.seminar.hibernate.demo.EntityManagerDemo;
 import vn.seminar.hibernate.demo.HqlDemo;
 import vn.seminar.hibernate.entity.Student;
@@ -17,32 +18,60 @@ import java.util.Locale;
 import java.util.Set;
 
 public final class Main {
+    private static final Set<String> DEMO_COMMANDS = Set.of(
+            "crud", "crud-create", "crud-read", "crud-update", "crud-delete",
+            "hql", "hql-all", "hql-name", "hql-condition", "hql-sort", "entity-manager");
+    private static final Set<String> COMMANDS = Set.of(
+            "init", "list", "reset", "help", "crud", "hql", "criteria", "entity-manager",
+            "crud-create", "crud-read", "crud-update", "crud-delete",
+            "hql-all", "hql-name", "hql-condition", "hql-sort",
+            "criteria-all", "criteria-age", "criteria-dynamic");
+
     private Main() {
     }
 
     public static void main(String[] args) {
         System.setOut(new PrintStream(System.out, true, StandardCharsets.UTF_8));
+        System.setErr(new PrintStream(System.err, true, StandardCharsets.UTF_8));
+        try {
+            run(args);
+        } catch (RuntimeException | Error failure) {
+            System.err.println("\nKẾT QUẢ: THẤT BẠI");
+            System.err.println("Lỗi: " + failure.getMessage());
+            throw failure; // Maven/IDE nhận mã lỗi; không báo thành công giả.
+        }
+    }
+
+    private static void run(String[] args) {
         String command = args.length == 0 ? "init" : args[0].toLowerCase(Locale.ROOT);
-        // Bổ sung lệnh gọi các lớp demo riêng.
-        if (args.length > 1 || !Set.of("init", "list", "reset", "help",
-                "crud", "hql", "criteria", "entity-manager",
-                "crud-create", "crud-read", "crud-update", "crud-delete", "crud-rollback",
-                "hql-all", "hql-name", "hql-condition", "hql-sort",
-                "criteria-all", "criteria-age", "criteria-dynamic").contains(command)) {
+        boolean showSql = args.length == 2 && "--sql".equals(args[1]);
+        if (args.length > 2 || !COMMANDS.contains(command)
+                || (args.length == 2 && !showSql)
+                || (showSql && !DEMO_COMMANDS.contains(command))) {
             throw new IllegalArgumentException(
-                    "Lệnh hợp lệ: init, list, reset, help, crud, hql, criteria, entity-manager, "
-                            + "crud-create, crud-read, crud-update, crud-delete, crud-rollback, "
-                            + "hql-all, hql-name, hql-condition, hql-sort, "
-                            + "criteria-all, criteria-age, criteria-dynamic.");
+                    "Dùng một lệnh trong help; --sql chỉ dùng với CRUD, HQL và entity-manager.");
         }
         if (command.equals("help")) {
             printHelp();
             return;
         }
 
-        Path databasePath = Path.of("data", "seminar.mv.db").toAbsolutePath().normalize();
-        System.out.println("Database H2: " + databasePath);
-        try (SessionFactory factory = HibernateUtil.buildSessionFactory()) {
+        boolean compactDemo = DEMO_COMMANDS.contains(command);
+        DemoConsole console = new DemoConsole(showSql);
+        if (compactDemo) {
+            DemoConsole.quietHibernateLogs();
+        } else {
+            Path databasePath = Path.of("data", "seminar.mv.db").toAbsolutePath().normalize();
+            System.out.println("Database H2: " + databasePath);
+        }
+
+        // Lời gọi cũ của Vy/Criteria vẫn dùng nguyên XML. Chỉ màn hình mới tùy chỉnh SQL.
+        try (SessionFactory factory = compactDemo
+                ? HibernateUtil.buildSessionFactory(configuration -> {
+                    configuration.setProperty("hibernate.show_sql", "false");
+                    configuration.setStatementInspector(console);
+                })
+                : HibernateUtil.buildSessionFactory()) {
             DatabaseSeeder seeder = new DatabaseSeeder(factory);
             switch (command) {
                 case "init" -> System.out.println(seeder.seedIfEmpty()
@@ -54,29 +83,24 @@ public final class Main {
                 }
                 case "list" -> System.out.println("Danh sách sinh viên hiện tại:");
                 // ===== DEMO CRUD =====
-                case "crud-create" -> new CrudDemo(factory).runCreateDemo();
-                case "crud-read" -> new CrudDemo(factory).runReadDemo();
-                case "crud-update" -> new CrudDemo(factory).runUpdateDemo();
-                case "crud-delete" -> new CrudDemo(factory).runDeleteDemo();
-                case "crud-rollback" -> new CrudDemo(factory).runTransactionRollbackDemo();
-                // HQL chỉ đọc;
-                case "hql-all" -> {
+                case "crud-create" -> new CrudDemo(factory, console).runCreateDemo();
+                case "crud-read" -> new CrudDemo(factory, console).runReadDemo();
+                case "crud-update" -> new CrudDemo(factory, console).runUpdateDemo();
+                case "crud-delete" -> new CrudDemo(factory, console).runDeleteDemo();
+                // HQL chỉ đọc; chuẩn bị mẫu bằng reset có sẵn của Vy.
+                case "hql-all", "hql-name", "hql-condition", "hql-sort" -> {
                     seeder.reset();
-                    new HqlDemo(factory).showAllStudents();
+                    console.preparation("Đã reset về 4 sinh viên mẫu (xóa dữ liệu cũ).");
+                    HqlDemo demo = new HqlDemo(factory, console);
+                    switch (command) {
+                        case "hql-all" -> demo.showAllStudents();
+                        case "hql-name" -> demo.findStudentByName();
+                        case "hql-condition" -> demo.findStudentsByCondition();
+                        case "hql-sort" -> demo.sortStudents();
+                        default -> throw new IllegalStateException("Unexpected command: " + command);
+                    }
                 }
-                case "hql-name" -> {
-                    seeder.reset();
-                    new HqlDemo(factory).findStudentByName();
-                }
-                case "hql-condition" -> {
-                    seeder.reset();
-                    new HqlDemo(factory).findStudentsByCondition();
-                }
-                case "hql-sort" -> {
-                    seeder.reset();
-                    new HqlDemo(factory).sortStudents();
-                }
-                // ===== DEMO CRITERIA API =====
+                // ===== DEMO CRITERIA API: giữ nguyên cách chạy =====
                 case "criteria-all" -> {
                     seeder.reset();
                     new CriteriaDemo(factory).showAllWithCriteria();
@@ -89,26 +113,30 @@ public final class Main {
                     seeder.reset();
                     new CriteriaDemo(factory).filterDynamicCombinedDemo();
                 }
-                // Giữ lệnh tổng hợp cũ: seed khi rỗng, không tự reset dữ liệu đã có.
                 case "crud" -> {
                     seeder.seedIfEmpty();
-                    new CrudDemo(factory).run();
+                    new CrudDemo(factory, console).run();
                 }
                 case "hql" -> {
-                    seeder.seedIfEmpty();
-                    new HqlDemo(factory).run();
+                    boolean seeded = seeder.seedIfEmpty();
+                    console.preparation(seeded ? "Đã khởi tạo 4 sinh viên mẫu." : "Sử dụng dữ liệu hiện có.");
+                    new HqlDemo(factory, console).run();
                 }
                 case "criteria" -> {
                     seeder.seedIfEmpty();
                     new CriteriaDemo(factory).run();
                 }
                 case "entity-manager" -> {
-                    seeder.seedIfEmpty();
-                    new EntityManagerDemo(factory).run();
+                    boolean seeded = seeder.seedIfEmpty();
+                    console.preparation(seeded ? "Đã khởi tạo 4 sinh viên mẫu." : "Sử dụng dữ liệu hiện có.");
+                    new EntityManagerDemo(factory, console).run();
                 }
                 default -> throw new IllegalStateException("Unexpected command: " + command);
             }
-            printStudents(seeder.findAll());
+            // Demo tự in kết quả đúng phạm vi; không in thêm toàn bộ bảng sau truy vấn lọc.
+            if (!compactDemo) {
+                printStudents(seeder.findAll());
+            }
         }
     }
 
@@ -127,16 +155,18 @@ public final class Main {
         System.out.println("list  : Xem dữ liệu, không tự thêm lại các dòng đã xóa.");
         System.out.println("reset : Xóa toàn bộ sinh viên và tạo lại đúng 4 sinh viên mẫu.");
         System.out.println("help  : Xem hướng dẫn. Chạy từ thư mục chứa pom.xml.");
-        // Hướng dẫn các lệnh demo bổ sung.
-        System.out.println("crud  : Demo Create, Read, Dirty Checking, Rollback, Delete trên bản ghi tạm.");
+        System.out.println("crud  : Demo Create, Read, Dirty Checking, Delete trên bản ghi tạm.");
         System.out.println("hql   : Demo select all, named parameter, điều kiện và order by.");
         System.out.println("criteria : Demo Criteria API lọc động (CriteriaBuilder, CriteriaQuery, Root, Predicate).");
         System.out.println("entity-manager : So sánh cùng thao tác READ bằng Session và EntityManager.");
-        System.out.println("crud-create / crud-read / crud-update / crud-delete / crud-rollback:");
+        System.out.println("crud-create / crud-read / crud-update / crud-delete:");
         System.out.println("      Mỗi lệnh RESET toàn bộ bảng về 4 mẫu, rồi chạy riêng một demo CRUD.");
         System.out.println("hql-all / hql-name / hql-condition / hql-sort:");
         System.out.println("      Mỗi lệnh RESET toàn bộ bảng về 4 mẫu, rồi chạy riêng một ví dụ HQL.");
         System.out.println("criteria-all / criteria-age / criteria-dynamic:");
         System.out.println("      Mỗi lệnh RESET toàn bộ bảng về 4 mẫu, rồi chạy riêng một ví dụ Criteria API.");
+        System.out.println("\nMàn hình gọn, UTF-8: .\\demo.cmd crud-update");
+        System.out.println("Thêm SQL thực tế:    .\\demo.cmd crud-update --sql");
+        System.out.println("--sql dùng với các lệnh CRUD, HQL và entity-manager.");
     }
 }

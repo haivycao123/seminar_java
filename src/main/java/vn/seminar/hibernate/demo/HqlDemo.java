@@ -8,86 +8,117 @@ import vn.seminar.hibernate.entity.Student;
 import java.util.List;
 import java.util.function.Function;
 
-/** HQL chỉ đọc dữ liệu; không phụ thuộc id mẫu cố định. */
+/** Câu HQL và giá trị truy vấn luôn hiện trực tiếp trong từng ví dụ. */
 public final class HqlDemo {
     private final SessionFactory factory;
+    private final DemoConsole console;
 
     public HqlDemo(SessionFactory factory) {
+        this(factory, new DemoConsole(false));
+    }
+
+    public HqlDemo(SessionFactory factory, DemoConsole console) {
         this.factory = factory;
+        this.console = console;
     }
 
     public void run() {
-        System.out.println("\n=== HQL ===");
         showAllStudents();
         findStudentByName();
         findStudentsByCondition();
         sortStudents();
-        System.out.println("Sau reset của Vy: lọc tên có An; tuổi 21..24 có Dũng (24), Bình (22).");
     }
 
-    // ===== Các hàm trình bày độc lập; chỉ đọc, không tự reset dữ liệu =====
-    public void showAllStudents() {
-        printStudents("1. SELECT ALL, order by id", selectAll());
+    public List<Student> showAllStudents() {
+        String hql = "select s from Student s order by s.id";
+        console.title("HQL: SELECT ALL");
+        console.section("HQL");
+        console.code(hql);
+        List<Student> students;
+        var sql = console.captureSql();
+        try (sql) {
+            students = readInTransaction(session -> session.createQuery(hql, Student.class).getResultList());
+        }
+        console.sql(sql);
+        console.section("KẾT QUẢ");
+        console.students(students);
+        console.points("Student là tên entity, không phải tên bảng students.");
+        console.success();
+        return students;
     }
 
-    public void findStudentByName() {
-        printStudents("2. WHERE name = :name, named parameter An", findByName("An"));
+    public List<Student> findStudentByName() {
+        String hql = "select s from Student s where s.name = :name order by s.id";
+        console.title("HQL: NAMED PARAMETER");
+        console.section("HQL");
+        console.code(hql);
+        List<Student> students;
+        var sql = console.captureSql();
+        try (sql) {
+            students = readInTransaction(session -> {
+                var query = session.createQuery(hql, Student.class)
+                        .setParameter("name", "An"); // Tìm đúng tên An ngay tại đây.
+                console.parameters(query, "name");
+                return query.getResultList();
+            });
+        }
+        console.sql(sql);
+        console.section("KẾT QUẢ");
+        console.students(students);
+        console.points("name là thuộc tính Java; cột database tương ứng là full_name.",
+                "setParameter() truyền giá trị vào :name, không nối chuỗi HQL.");
+        console.success();
+        return students;
     }
 
-    public void findStudentsByCondition() {
-        printStudents("3. Điều kiện tuổi 21..24, order by tuổi giảm dần",
-                findByAgeRange(21, 24));
+    public List<Student> findStudentsByCondition() {
+        String hql = """
+                select s from Student s
+                where s.age >= :minAge and s.age <= :maxAge
+                order by s.age desc, s.name asc, s.id asc""";
+        console.title("HQL: ĐIỀU KIỆN VÀ SẮP XẾP");
+        console.section("HQL");
+        console.code(hql);
+        List<Student> students;
+        var sql = console.captureSql();
+        try (sql) {
+            students = readInTransaction(session -> {
+                var query = session.createQuery(hql, Student.class)
+                        .setParameter("minAge", 21) // Tuổi từ 21...
+                        .setParameter("maxAge", 24); // ...đến 24, giảm dần.
+                console.parameters(query, "minAge", "maxAge");
+                return query.getResultList();
+            });
+        }
+        console.sql(sql);
+        console.section("KẾT QUẢ");
+        console.students(students);
+        console.points("Kết hợp WHERE với named parameter và ORDER BY.",
+                "HQL truy vấn entity Student và các thuộc tính Java.");
+        console.success();
+        return students;
     }
 
-    public void sortStudents() {
-        printStudents("4. ORDER BY: toàn bộ sinh viên theo tuổi tăng dần", sortByAge());
-    }
-
-    public List<Student> selectAll() {
-        return readInTransaction(session -> session.createQuery(
-                // DEMO POINT: Student là tên ENTITY, không phải bảng students.
-                "select s from Student s order by s.id", Student.class)
-                .getResultList());
-    }
-
-    public List<Student> findByName(String name) {
-        return readInTransaction(session -> session.createQuery(
-                // DEMO POINT: name là thuộc tính Java, cột DB tương ứng là full_name.
-                "select s from Student s where s.name = :name order by s.id", Student.class)
-                // :name là named parameter; bind giá trị thay vì nối chuỗi HQL.
-                .setParameter("name", name)
-                .getResultList());
-    }
-
-    // Giữ truy vấn email từ phiên bản trước để code đang dùng không bị ảnh hưởng.
-    public List<Student> findByEmail(String email) {
-        return readInTransaction(session -> session.createQuery(
-                "select s from Student s where s.email = :email", Student.class)
-                // DEMO POINT: bind giá trị vào named parameter, không nối chuỗi HQL.
-                .setParameter("email", email)
-                .getResultList());
-    }
-
-    public List<Student> findByAgeRange(int minAge, int maxAge) {
-        return readInTransaction(session -> session.createQuery(
-                // DEMO POINT: truy vấn thuộc tính Java s.name, không dùng full_name.
-                // Kết hợp AND và ORDER BY; thêm name/id để thứ tự ổn định khi trùng tuổi.
-                "select s from Student s where s.age >= :minAge and s.age <= :maxAge "
-                        + "order by s.age desc, s.name asc, s.id asc", Student.class)
-                .setParameter("minAge", minAge)
-                .setParameter("maxAge", maxAge)
-                .getResultList());
-    }
-
-    public List<Student> sortByAge() {
-        return readInTransaction(session -> session.createQuery(
-                // DEMO POINT: ORDER BY độc lập với WHERE; id phụ để ổn định thứ tự.
-                "select s from Student s order by s.age asc, s.id asc", Student.class)
-                .getResultList());
+    public List<Student> sortStudents() {
+        String hql = "select s from Student s order by s.age asc, s.id asc";
+        console.title("HQL: SẮP XẾP THEO TUỔI");
+        console.section("HQL");
+        console.code(hql);
+        List<Student> students;
+        var sql = console.captureSql();
+        try (sql) {
+            students = readInTransaction(session -> session.createQuery(hql, Student.class).getResultList());
+        }
+        console.sql(sql);
+        console.section("KẾT QUẢ");
+        console.students(students);
+        console.points("Tuổi tăng dần; id phụ giúp thứ tự ổn định khi trùng tuổi.");
+        console.success();
+        return students;
     }
 
     private List<Student> readInTransaction(Function<Session, List<Student>> query) {
-        // Gom vòng đời Session/transaction để các ví dụ tập trung vào HQL.
+        // Chỉ gom vòng đời Session/transaction, không giấu câu HQL hay giá trị lọc.
         try (Session session = factory.openSession()) {
             Transaction transaction = session.beginTransaction();
             try {
@@ -106,14 +137,5 @@ public final class HqlDemo {
                 throw failure;
             }
         }
-    }
-
-    private static void printStudents(String title, List<Student> students) {
-        System.out.println("\n" + title);
-        for (Student student : students) {
-            System.out.printf("id=%d | %s | %s | tuổi=%d%n",
-                    student.getId(), student.getName(), student.getEmail(), student.getAge());
-        }
-        System.out.println("Số kết quả: " + students.size());
     }
 }

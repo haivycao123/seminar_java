@@ -140,23 +140,36 @@ Nếu gặp lỗi `JAVA_HOME`, thực hiện lại bước 1. Nếu lỗi tải 
 
 ## 8. Chạy demo CRUD, HQL và EntityManager
 
-Mở PowerShell tại thư mục chứa `pom.xml`, rồi chạy demo cần xem, ví dụ:
+Mở PowerShell tại thư mục chứa `pom.xml` và dùng lệnh chạy demo:
 
 ```powershell
 Set-Location 'D:\DAIHOC\JAVA\seminar_java'
-.\mvnw.cmd compile exec:java "-Dexec.args=crud-update"
+.\demo.cmd crud-update
+.\demo.cmd hql-condition
+.\demo.cmd entity-manager
 ```
+
+Mặc định hiển thị màn hình demo gọn, tiếng Việt UTF-8. Để xem thêm SQL thực tế
+của thao tác đang trình bày, thêm `--sql`:
+
+```powershell
+.\demo.cmd crud-update --sql
+.\demo.cmd hql-condition --sql
+.\demo.cmd entity-manager --sql
+```
+
+SQL khởi tạo/reset và đọc kiểm chứng không chen vào khối SQL của thao tác chính.
+`--sql` áp dụng cho các lệnh CRUD, HQL và `entity-manager`.
 
 Thay `crud-update` bằng một trong các đối số sau:
 
 | Đối số | Demo |
 |---|---|
-| `crud` | Chạy toàn bộ CRUD, dirty checking và rollback trên bản ghi tạm. |
+| `crud` | Chạy toàn bộ CRUD và dirty checking trên bản ghi tạm. |
 | `crud-create` | Chạy riêng Create. |
 | `crud-read` | Chạy riêng Read. |
 | `crud-update` | Chạy riêng Update và dirty checking. |
 | `crud-delete` | Chạy riêng Delete. |
-| `crud-rollback` | Chạy riêng Transaction/Rollback. |
 | `hql` | Chạy toàn bộ ví dụ HQL. |
 | `hql-all` | Truy vấn tất cả sinh viên. |
 | `hql-name` | Truy vấn theo tên bằng named parameter. |
@@ -173,12 +186,27 @@ trước khi chạy.** Các lệnh `crud`, `hql`, `criteria`, `entity-manager` k
 chỉ thêm mẫu nếu bảng rỗng.
 
 Trong IntelliJ IDEA, chạy `vn.seminar.hibernate.Main`, nhập đối số tương ứng
-vào **Program arguments** và đặt **Working directory** là thư mục gốc project.
+(ví dụ `crud-update` hoặc `crud-update --sql`) vào **Program arguments**, đặt
+**Working directory** là thư mục gốc project và chọn console encoding **UTF-8**.
+Có thể thêm VM options sau để đồng bộ encoding khi chạy từ IDE:
 
-Nếu dùng cache Maven trong repository, thêm `"-Dmaven.repo.local=.maven-cache"`:
+```text
+-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8
+```
+
+Nếu muốn chạy trực tiếp bằng Maven trong PowerShell:
 
 ```powershell
-.\mvnw.cmd "-Dmaven.repo.local=.maven-cache" compile exec:java "-Dexec.args=crud-update"
+chcp 65001 > $null
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+.\mvnw.cmd -q compile exec:java "-Dexec.args=crud-update --sql"
+```
+
+`demo.cmd` tự dùng cache `.maven-cache` nếu thư mục này có sẵn. Khi chạy Maven
+trực tiếp, có thể thêm `"-Dmaven.repo.local=.maven-cache"`:
+
+```powershell
+.\mvnw.cmd -q "-Dmaven.repo.local=.maven-cache" compile exec:java "-Dexec.args=crud-update"
 ```
 
 ## Tài liệu chính thức

@@ -47,70 +47,50 @@ class HibernateDemoTest {
     }
 
     @Test
-    void crudCommitsChangesVisibleFromNewSessions() {
-        Long id = crud.create("Sinh viên Demo", "demo.test@demo.test", 20);
-        assertEquals("Sinh viên Demo", crud.read(id).getName());
-
-        crud.updateAge(id, 21);
-        assertEquals(21, crud.read(id).getAge());
-
-        crud.delete(id);
-        assertNull(crud.read(id));
-        assertEquals(4, seeder.findAll().size());
-    }
-
-    @Test
-    void rollbackUndoesAnUpdateThatWasActuallyFlushed() {
-        Long id = crud.create("Sinh viên Demo", "rollback@demo.test", 21);
-        factory.getStatistics().clear();
-
-        crud.rollbackAgeChange(id, 99);
-
-        // Không chỉ bỏ thay đổi trong bộ nhớ: Hibernate đã thực thi UPDATE.
-        assertEquals(1, factory.getStatistics().getEntityUpdateCount());
-        assertEquals(21, crud.read(id).getAge());
-    }
-
-    @Test
-    void realDatabaseFailureIsRethrownAndRolledBack() {
-        Long id = crud.create("Sinh viên Demo", "failure@demo.test", 21);
+    void failedUpdateDoesNotLeavePartialChanges() {
         factory.inTransaction(session -> session.createNativeMutationQuery(
-                "alter table students add constraint reject_age_99 check (age <> 99)")
+                "alter table students add constraint reject_age_21 check (age <> 21)")
                 .executeUpdate());
 
-        // Lỗi thật ở flush không được nuốt bởi nhánh bắt lỗi mô phỏng.
-        assertThrows(RuntimeException.class, () -> crud.rollbackAgeChange(id, 99));
-        assertEquals(21, crud.read(id).getAge());
-        assertThrows(RuntimeException.class, () -> crud.updateAge(id, 99));
-        assertEquals(21, crud.read(id).getAge());
+        // Lỗi DB thật phải được báo ra; An vẫn giữ tuổi 20 đã commit sau reset.
+        assertThrows(RuntimeException.class, () -> crud.runUpdateDemo());
+        assertSamples();
+        assertFalse(factory.isClosed());
     }
 
     @Test
     void hqlFiltersBindsParametersAndOrdersByAgeDescending() {
         HqlDemo hql = new HqlDemo(factory);
-        assertEquals(List.of("An", "Bình", "Chi", "Dũng"), names(hql.selectAll()));
-        assertEquals(List.of("An"), names(hql.findByEmail("an@demo.test")));
-        assertEquals(List.of("An"), names(hql.findByName("An")));
-        assertTrue(hql.findByName("' or 1=1 --").isEmpty());
-        assertTrue(hql.findByEmail("' or 1=1 --").isEmpty());
-        assertEquals(List.of("Dũng", "Bình"), names(hql.findByAgeRange(21, 24)));
-        assertEquals(List.of("Dũng"), names(hql.findByAgeRange(23, 24)));
-        assertTrue(hql.findByAgeRange(30, 40).isEmpty());
-        assertEquals(List.of("Chi", "An", "Bình", "Dũng"), names(hql.sortByAge()));
+        assertEquals(List.of("An", "Bình", "Chi", "Dũng"), names(hql.showAllStudents()));
+        assertEquals(List.of("An"), names(hql.findStudentByName()));
+        assertEquals(List.of("Dũng", "Bình"), names(hql.findStudentsByCondition()));
+        assertEquals(List.of("Chi", "An", "Bình", "Dũng"), names(hql.sortStudents()));
         assertEquals(4, seeder.findAll().size());
+        // Biên dưới 21 được lấy, tuổi 25 vượt biên trên 24 phải bị loại.
+        factory.inTransaction(session -> {
+            session.persist(new Student("Linh", "linh@demo.test", 21));
+            session.persist(new Student("Khách", "guest@demo.test", 25));
+        });
+        assertEquals(List.of("Dũng", "Bình", "Linh"), names(hql.findStudentsByCondition()));
     }
 
     @Test
     void independentCrudDemosResetSamplesAndDoNotAssumeFixedIds() {
         // Tạo dữ liệu trước để id của mẫu mới không thể mặc định là 1, 2, 3, 4.
-        crud.create("Khách", "existing@demo.test", 30);
+        factory.inTransaction(session -> session.persist(new Student("Khách", "existing@demo.test", 30)));
 
         crud.runCreateDemo();
         assertEquals(5, seeder.findAll().size());
+        Student created = seeder.findAll().stream()
+                .filter(s -> s.getEmail().equals("create@demo.test")).findFirst().orElseThrow();
+        assertEquals("Sinh viên Demo", created.getName());
+        assertEquals(20, created.getAge());
         assertFalse(seeder.findAll().stream().anyMatch(s -> s.getEmail().equals("existing@demo.test")));
 
         // READ phải tự reset, bỏ bản ghi demo CREATE trước đó.
-        crud.runReadDemo();
+        Student readResult = crud.runReadDemo();
+        assertEquals("An", readResult.getName());
+        assertEquals(20, readResult.getAge());
         assertSamples();
         assertTrue(seeder.findAll().getFirst().getId() > 1);
 
@@ -122,9 +102,8 @@ class HibernateDemoTest {
         crud.runDeleteDemo();
         assertEquals(List.of("An", "Bình", "Chi"), names(seeder.findAll()));
 
-        crud.runTransactionRollbackDemo();
-        assertSamples();
-        crud.runTransactionRollbackDemo();
+        // READ chạy sau DELETE phải tự khôi phục đủ bốn mẫu.
+        crud.runReadDemo();
         assertSamples();
     }
 
@@ -148,14 +127,6 @@ class HibernateDemoTest {
     }
 
     @Test
-    void missingStudentFailsWithoutChangingSamples() {
-        assertNull(crud.read(Long.MAX_VALUE));
-        assertThrows(IllegalArgumentException.class, () -> crud.updateAge(Long.MAX_VALUE, 21));
-        assertThrows(IllegalArgumentException.class, () -> crud.delete(Long.MAX_VALUE));
-        assertEquals(4, seeder.findAll().size());
-    }
-
-    @Test
     void criteriaBuildsDynamicPredicatesSafelyAndSortsResults() {
         CriteriaDemo criteria = new CriteriaDemo(factory);
 
@@ -176,7 +147,7 @@ class HibernateDemoTest {
     @Test
     void presentationDemosAreRepeatableAndPreserveExistingRows() {
         // Dữ liệu người dùng thêm cũng phải được giữ nguyên, không chỉ bốn mẫu.
-        crud.create("Khách", "existing@demo.test", 30);
+        factory.inTransaction(session -> session.persist(new Student("Khách", "existing@demo.test", 30)));
         List<String> before = snapshot();
         List<Long> idsBefore = seeder.findAll().stream().map(Student::getId).toList();
 
