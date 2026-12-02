@@ -33,7 +33,7 @@ public final class EntityManagerDemo {
                 .orElseThrow(() -> new IllegalStateException("Bảng rỗng; hãy chạy init hoặc reset."))
                 .getId();
         // Hai ví dụ nhận CÙNG id, cùng entity, cùng DB và đều chỉ đọc.
-        console.code("Yêu cầu: Đọc cùng sinh viên có ID = " + id + ".");
+        console.info("Yêu cầu: Đọc cùng sinh viên có ID = " + id + ".");
         console.section("HIBERNATE SESSION");
         console.code("session.find(Student.class, id)");
         Student nativeResult;
@@ -62,7 +62,7 @@ public final class EntityManagerDemo {
                 && Objects.equals(nativeResult.getAge(), jpaResult.getAge()),
                 "Hai API trả về dữ liệu khác nhau.");
         console.section("ĐỐI CHIẾU");
-        console.code("Cùng ID, tên, email và tuổi: KHỚP");
+        console.info("Cùng ID, tên, email và tuổi: KHỚP");
         console.points("Session: API riêng của Hibernate.",
                 "EntityManager: API chuẩn JPA.",
                 "Hibernate là provider đang thực thi cả hai ví dụ.");

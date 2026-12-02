@@ -82,6 +82,12 @@ class DatabaseSeederTest {
         assertSampleData();
         seeder.reset();
         assertSampleData();
+        assertEquals(List.of(1L, 2L, 3L, 4L), seeder.findAll().stream().map(Student::getId).toList());
+
+        // Bản ghi thêm sau reset nhận id tiếp theo là 5, không trùng khóa với mẫu.
+        Student added = new Student("Linh", "linh@demo.test", 21);
+        factory.inTransaction(session -> session.persist(added));
+        assertEquals(5L, added.getId());
     }
 
     @Test

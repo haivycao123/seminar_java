@@ -46,11 +46,11 @@ class DemoConsoleTest {
         String text = output.toString(StandardCharsets.UTF_8);
         assertTrue(text.contains("student.setAge(21);"));
         List<String> anRows = text.lines()
-                .filter(line -> line.matches("\\d+\\s*\\|\\s*An\\s*\\|\\s*an@demo\\.test\\s*\\|\\s*\\d+"))
+                .filter(line -> line.matches("\\s*│\\s*\\d+\\s*│\\s*An\\s*│\\s*an@demo\\.test\\s*│\\s*\\d+\\s*│"))
                 .toList();
         assertEquals(2, anRows.size());
-        assertTrue(anRows.get(0).endsWith("| 20"));
-        assertTrue(anRows.get(1).endsWith("| 21"));
+        assertTrue(anRows.get(0).matches(".*│\\s*20\\s*│"));
+        assertTrue(anRows.get(1).matches(".*│\\s*21\\s*│"));
         assertTrue(text.contains("Số bản ghi hiển thị: 4."));
         for (String email : List.of("binh@demo.test", "chi@demo.test", "dung@demo.test")) {
             assertEquals(2, text.lines().filter(line -> line.contains(email)).count());
@@ -59,7 +59,7 @@ class DemoConsoleTest {
         List<String> sql = sqlLines(text);
         assertEquals(2, sql.size());
         assertTrue(sql.get(0).startsWith("select "));
-        assertTrue(sql.get(1).startsWith("update students "));
+        assertTrue(sql.get(1).startsWith("update students"));
         assertFalse(text.contains("insert into"));
         assertFalse(text.contains("delete from"));
         assertEquals(21, new DatabaseSeeder(factory).findAll().getFirst().getAge());
@@ -81,6 +81,7 @@ class DemoConsoleTest {
         assertFalse(text.contains("chi@demo.test"));
         assertFalse(text.contains("SQL THỰC TẾ"));
         assertFalse(text.contains("\uFFFD"));
+        assertFalse(text.contains("\u001B["), "Test dùng PrintStream riêng nên không có mã màu.");
     }
 
     @Test
@@ -123,8 +124,32 @@ class DemoConsoleTest {
         assertFalse(text.contains("an@demo.test"));
     }
 
+    @Test
+    void criteriaShowsSkippedFiltersAndTreatsInjectionAsAValue() {
+        openDatabase(true);
+        var criteria = new CriteriaDemo(factory, console);
+
+        assertEquals(List.of("Dũng", "Bình"), criteria.filterByAgeDemo().stream().map(s -> s.getName()).toList());
+        String text = output.toString(StandardCharsets.UTF_8);
+        assertTrue(text.contains("+ minAge : cb.greaterThanOrEqualTo(root.get(\"age\"), 21)"));
+        assertTrue(text.contains("- name   : null → bỏ qua"));
+        assertTrue(text.contains("- maxAge : null → bỏ qua"));
+        assertTrue(text.contains("Tìm thấy: 2 sinh viên."));
+        assertEquals(1, sqlLines(text).size());
+
+        output.reset();
+        assertTrue(criteria.injectionDemo().isEmpty());
+        text = output.toString(StandardCharsets.UTF_8);
+        assertTrue(text.contains("Tìm thấy: 0 sinh viên."));
+        List<String> sql = sqlLines(text);
+        assertEquals(1, sql.size());
+        assertTrue(sql.getFirst().startsWith("select "));
+        assertEquals(4, new DatabaseSeeder(factory).findAll().size());
+    }
+
+    /** Dòng đầu của mỗi câu SQL (đánh số); các dòng ngắt từ khóa phía sau không tính. */
     private static List<String> sqlLines(String text) {
-        return text.lines().filter(line -> line.matches("\\d+\\. .*"))
-                .map(line -> line.replaceFirst("^\\d+\\. ", "")).toList();
+        return text.lines().filter(line -> line.matches("\\s*\\d+\\. .*"))
+                .map(line -> line.strip().replaceFirst("^\\d+\\. ", "")).toList();
     }
 }

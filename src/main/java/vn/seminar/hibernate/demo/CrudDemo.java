@@ -47,7 +47,7 @@ public final class CrudDemo {
         Student saved = readFromNewSession(id);
         DemoConsole.require(saved != null && saved.getAge() == 20, "CREATE chưa được lưu đúng.");
         console.sql(sql);
-        console.code("Sinh viên vừa thêm: " + saved.getName() + " | ID: " + id);
+        console.info("Sinh viên vừa thêm: " + saved.getName() + " | ID: " + id);
         showDatabase("SAU COMMIT - TOÀN BỘ BẢNG STUDENTS");
         console.points("persist() đưa entity mới vào trạng thái managed.",
                 "Database sinh ID; commit xác nhận dữ liệu được lưu.");
@@ -57,7 +57,7 @@ public final class CrudDemo {
     public Student runReadDemo() {
         resetSamples("READ");
         Long id = sampleId("an@demo.test");
-        console.code("Sinh viên được chọn: An | ID: " + id);
+        console.info("Sinh viên được chọn: An | ID: " + id);
         console.section("THAO TÁC TRONG CODE");
         console.code("Student student = session.find(Student.class, id);");
         Student student;
@@ -75,7 +75,7 @@ public final class CrudDemo {
         }
         DemoConsole.require(student != null, "READ không tìm thấy sinh viên mẫu.");
         console.sql(sql);
-        console.code("Đã tìm thấy: " + student.getName() + " | ID: " + student.getId());
+        console.info("Đã tìm thấy: " + student.getName() + " | ID: " + student.getId());
         showDatabase("SAU READ - TOÀN BỘ BẢNG STUDENTS (KHÔNG THAY ĐỔI)");
         console.points("find() đọc entity theo khóa chính; không tìm thấy sẽ trả về null.");
         console.success();
@@ -85,7 +85,7 @@ public final class CrudDemo {
     public void runUpdateDemo() {
         resetSamples("UPDATE + DIRTY CHECKING");
         Long id = sampleId("an@demo.test");
-        console.code("Sinh viên được cập nhật: An | ID: " + id);
+        console.info("Sinh viên được cập nhật: An | ID: " + id);
         showDatabase("TRƯỚC THAO TÁC - TOÀN BỘ BẢNG STUDENTS");
         console.section("THAO TÁC TRONG CODE");
         console.code("Student student = session.find(Student.class, id);", "student.setAge(21);", "transaction.commit();");
@@ -116,7 +116,7 @@ public final class CrudDemo {
     public void runDeleteDemo() {
         resetSamples("DELETE");
         Long id = sampleId("dung@demo.test");
-        console.code("Sinh viên sẽ xóa: Dũng | ID: " + id);
+        console.info("Sinh viên sẽ xóa: Dũng | ID: " + id);
         showDatabase("TRƯỚC THAO TÁC - TOÀN BỘ BẢNG STUDENTS");
         console.section("THAO TÁC TRONG CODE");
         console.code("Student student = session.find(Student.class, id);",
@@ -136,7 +136,7 @@ public final class CrudDemo {
         DemoConsole.require(readFromNewSession(id) == null, "DELETE chưa được lưu sau commit.");
         console.sql(sql);
         console.section("SAU COMMIT");
-        console.code("Session mới: find(Student.class, " + id + ") = null");
+        console.info("Session mới: find(Student.class, " + id + ") = null");
         showDatabase("SINH VIÊN CÒN LẠI - TOÀN BỘ BẢNG STUDENTS");
         console.points("remove() đánh dấu xóa; commit lưu DELETE xuống database.");
         console.success();
@@ -161,7 +161,7 @@ public final class CrudDemo {
         }
         console.sql(createSql);
         DemoConsole.require(readFromNewSession(id) != null, "CREATE chưa được lưu đúng.");
-        console.code("Sinh viên vừa thêm: Sinh viên Demo | ID: " + id);
+        console.info("Sinh viên vừa thêm: Sinh viên Demo | ID: " + id);
         showDatabase("SAU COMMIT - TOÀN BỘ BẢNG STUDENTS");
         console.success();
 
@@ -175,12 +175,12 @@ public final class CrudDemo {
         }
         DemoConsole.require(before != null, "READ không tìm thấy bản ghi vừa tạo.");
         console.sql(readSql);
-        console.code("Đã tìm thấy: " + before.getName() + " | ID: " + id);
+        console.info("Đã tìm thấy: " + before.getName() + " | ID: " + id);
         showDatabase("SAU READ - TOÀN BỘ BẢNG STUDENTS (KHÔNG THAY ĐỔI)");
         console.success();
 
         console.title("CRUD: UPDATE + DIRTY CHECKING");
-        console.code("Sinh viên được cập nhật: " + before.getName() + " | ID: " + id);
+        console.info("Sinh viên được cập nhật: " + before.getName() + " | ID: " + id);
         showDatabase("TRƯỚC THAO TÁC - TOÀN BỘ BẢNG STUDENTS");
         console.section("THAO TÁC TRONG CODE");
         console.code("student.setAge(21);", "transaction.commit();");
@@ -199,7 +199,7 @@ public final class CrudDemo {
         console.success();
 
         console.title("CRUD: DELETE");
-        console.code("Sinh viên sẽ xóa: " + saved.getName() + " | ID: " + id);
+        console.info("Sinh viên sẽ xóa: " + saved.getName() + " | ID: " + id);
         showDatabase("TRƯỚC THAO TÁC - TOÀN BỘ BẢNG STUDENTS");
         console.section("THAO TÁC TRONG CODE");
         console.code("session.remove(student);", "transaction.commit();");
@@ -213,7 +213,7 @@ public final class CrudDemo {
         DemoConsole.require(readFromNewSession(id) == null, "DELETE chưa được lưu sau commit.");
         console.sql(deleteSql);
         console.section("SAU COMMIT");
-        console.code("Session mới: find(Student.class, " + id + ") = null",
+        console.info("Session mới: find(Student.class, " + id + ") = null",
                 "Đã xóa bản ghi tạm; các sinh viên có sẵn được giữ nguyên.");
         showDatabase("SINH VIÊN CÒN LẠI - TOÀN BỘ BẢNG STUDENTS");
         console.success();

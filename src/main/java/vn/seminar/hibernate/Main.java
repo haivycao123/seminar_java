@@ -8,24 +8,23 @@ import vn.seminar.hibernate.demo.CrudDemo;
 import vn.seminar.hibernate.demo.DemoConsole;
 import vn.seminar.hibernate.demo.EntityManagerDemo;
 import vn.seminar.hibernate.demo.HqlDemo;
-import vn.seminar.hibernate.entity.Student;
 
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 public final class Main {
     private static final Set<String> DEMO_COMMANDS = Set.of(
             "crud", "crud-create", "crud-read", "crud-update", "crud-delete",
-            "hql", "hql-all", "hql-name", "hql-condition", "hql-sort", "entity-manager");
+            "hql", "hql-all", "hql-name", "hql-condition", "hql-sort", "entity-manager",
+            "criteria", "criteria-all", "criteria-age", "criteria-dynamic", "criteria-injection");
     private static final Set<String> COMMANDS = Set.of(
             "init", "list", "reset", "help", "crud", "hql", "criteria", "entity-manager",
             "crud-create", "crud-read", "crud-update", "crud-delete",
             "hql-all", "hql-name", "hql-condition", "hql-sort",
-            "criteria-all", "criteria-age", "criteria-dynamic");
+            "criteria-all", "criteria-age", "criteria-dynamic", "criteria-injection");
 
     private Main() {
     }
@@ -36,8 +35,7 @@ public final class Main {
         try {
             run(args);
         } catch (RuntimeException | Error failure) {
-            System.err.println("\nKẾT QUẢ: THẤT BẠI");
-            System.err.println("Lỗi: " + failure.getMessage());
+            DemoConsole.failure(System.err, failure.getMessage());
             throw failure; // Maven/IDE nhận mã lỗi; không báo thành công giả.
         }
     }
@@ -49,39 +47,37 @@ public final class Main {
                 || (args.length == 2 && !showSql)
                 || (showSql && !DEMO_COMMANDS.contains(command))) {
             throw new IllegalArgumentException(
-                    "Dùng một lệnh trong help; --sql chỉ dùng với CRUD, HQL và entity-manager.");
+                    "Dùng một lệnh trong help; --sql dùng với CRUD, HQL, Criteria và entity-manager.");
         }
         if (command.equals("help")) {
             printHelp();
             return;
         }
 
-        boolean compactDemo = DEMO_COMMANDS.contains(command);
         DemoConsole console = new DemoConsole(showSql);
-        if (compactDemo) {
-            DemoConsole.quietHibernateLogs();
-        } else {
+        // Mọi lệnh đều in gọn: tắt log khởi động và show_sql của XML.
+        // SQL thật chỉ hiện khi thêm --sql, và chỉ của thao tác đang trình bày.
+        DemoConsole.quietHibernateLogs();
+        boolean adminCommand = !DEMO_COMMANDS.contains(command);
+        if (adminCommand) {
             Path databasePath = Path.of("data", "seminar.mv.db").toAbsolutePath().normalize();
-            System.out.println("Database H2: " + databasePath);
+            console.info("Database H2: " + databasePath);
         }
 
-        // Lời gọi cũ của Vy/Criteria vẫn dùng nguyên XML. Chỉ màn hình mới tùy chỉnh SQL.
-        try (SessionFactory factory = compactDemo
-                ? HibernateUtil.buildSessionFactory(configuration -> {
+        try (SessionFactory factory = HibernateUtil.buildSessionFactory(configuration -> {
                     configuration.setProperty("hibernate.show_sql", "false");
                     configuration.setStatementInspector(console);
-                })
-                : HibernateUtil.buildSessionFactory()) {
+                })) {
             DatabaseSeeder seeder = new DatabaseSeeder(factory);
             switch (command) {
-                case "init" -> System.out.println(seeder.seedIfEmpty()
+                case "init" -> console.info(seeder.seedIfEmpty()
                         ? "Đã tạo 4 sinh viên mẫu."
                         : "Bảng đã có dữ liệu, giữ nguyên dữ liệu hiện tại.");
                 case "reset" -> {
                     seeder.reset();
-                    System.out.println("Đã reset bảng students về 4 sinh viên mẫu.");
+                    console.info("Đã reset bảng students về 4 sinh viên mẫu.");
                 }
-                case "list" -> System.out.println("Danh sách sinh viên hiện tại:");
+                case "list" -> console.info("Danh sách sinh viên hiện tại:");
                 // ===== DEMO CRUD =====
                 case "crud-create" -> new CrudDemo(factory, console).runCreateDemo();
                 case "crud-read" -> new CrudDemo(factory, console).runReadDemo();
@@ -100,18 +96,18 @@ public final class Main {
                         default -> throw new IllegalStateException("Unexpected command: " + command);
                     }
                 }
-                // ===== DEMO CRITERIA API: giữ nguyên cách chạy =====
-                case "criteria-all" -> {
+                // ===== DEMO CRITERIA API (Thành) =====
+                case "criteria-all", "criteria-age", "criteria-dynamic", "criteria-injection" -> {
                     seeder.reset();
-                    new CriteriaDemo(factory).showAllWithCriteria();
-                }
-                case "criteria-age" -> {
-                    seeder.reset();
-                    new CriteriaDemo(factory).filterByAgeDemo();
-                }
-                case "criteria-dynamic" -> {
-                    seeder.reset();
-                    new CriteriaDemo(factory).filterDynamicCombinedDemo();
+                    console.preparation("Đã reset về 4 sinh viên mẫu (xóa dữ liệu cũ).");
+                    CriteriaDemo demo = new CriteriaDemo(factory, console);
+                    switch (command) {
+                        case "criteria-all" -> demo.showAllWithCriteria();
+                        case "criteria-age" -> demo.filterByAgeDemo();
+                        case "criteria-dynamic" -> demo.filterDynamicCombinedDemo();
+                        case "criteria-injection" -> demo.injectionDemo();
+                        default -> throw new IllegalStateException("Unexpected command: " + command);
+                    }
                 }
                 case "crud" -> {
                     seeder.seedIfEmpty();
@@ -123,8 +119,9 @@ public final class Main {
                     new HqlDemo(factory, console).run();
                 }
                 case "criteria" -> {
-                    seeder.seedIfEmpty();
-                    new CriteriaDemo(factory).run();
+                    boolean seeded = seeder.seedIfEmpty();
+                    console.preparation(seeded ? "Đã khởi tạo 4 sinh viên mẫu." : "Sử dụng dữ liệu hiện có.");
+                    new CriteriaDemo(factory, console).run();
                 }
                 case "entity-manager" -> {
                     boolean seeded = seeder.seedIfEmpty();
@@ -133,40 +130,36 @@ public final class Main {
                 }
                 default -> throw new IllegalStateException("Unexpected command: " + command);
             }
-            // Demo tự in kết quả đúng phạm vi; không in thêm toàn bộ bảng sau truy vấn lọc.
-            if (!compactDemo) {
-                printStudents(seeder.findAll());
+            // Demo tự in kết quả đúng phạm vi; lệnh quản trị in toàn bộ bảng.
+            if (adminCommand) {
+                console.records(seeder.findAll());
             }
         }
     }
 
-    private static void printStudents(List<Student> students) {
-        System.out.printf("%n%-6s | %-12s | %-26s | %s%n", "ID", "Tên", "Email", "Tuổi");
-        System.out.println("-------+--------------+----------------------------+-----");
-        for (Student student : students) {
-            System.out.printf("%-6d | %-12s | %-26s | %d%n",
-                    student.getId(), student.getName(), student.getEmail(), student.getAge());
-        }
-        System.out.println("Tổng số sinh viên: " + students.size());
-    }
-
     private static void printHelp() {
-        System.out.println("init  : Tạo dữ liệu mẫu nếu bảng students đang rỗng (mặc định).");
-        System.out.println("list  : Xem dữ liệu, không tự thêm lại các dòng đã xóa.");
-        System.out.println("reset : Xóa toàn bộ sinh viên và tạo lại đúng 4 sinh viên mẫu.");
-        System.out.println("help  : Xem hướng dẫn. Chạy từ thư mục chứa pom.xml.");
-        System.out.println("crud  : Demo Create, Read, Dirty Checking, Delete trên bản ghi tạm.");
-        System.out.println("hql   : Demo select all, named parameter, điều kiện và order by.");
-        System.out.println("criteria : Demo Criteria API lọc động (CriteriaBuilder, CriteriaQuery, Root, Predicate).");
-        System.out.println("entity-manager : So sánh cùng thao tác READ bằng Session và EntityManager.");
-        System.out.println("crud-create / crud-read / crud-update / crud-delete:");
-        System.out.println("      Mỗi lệnh RESET toàn bộ bảng về 4 mẫu, rồi chạy riêng một demo CRUD.");
-        System.out.println("hql-all / hql-name / hql-condition / hql-sort:");
-        System.out.println("      Mỗi lệnh RESET toàn bộ bảng về 4 mẫu, rồi chạy riêng một ví dụ HQL.");
-        System.out.println("criteria-all / criteria-age / criteria-dynamic:");
-        System.out.println("      Mỗi lệnh RESET toàn bộ bảng về 4 mẫu, rồi chạy riêng một ví dụ Criteria API.");
-        System.out.println("\nMàn hình gọn, UTF-8: .\\demo.cmd crud-update");
-        System.out.println("Thêm SQL thực tế:    .\\demo.cmd crud-update --sql");
-        System.out.println("--sql dùng với các lệnh CRUD, HQL và entity-manager.");
+        System.out.println("""
+                QUẢN LÝ DỮ LIỆU
+                  init   Tạo dữ liệu mẫu nếu bảng students đang rỗng (mặc định).
+                  list   Xem dữ liệu, không tự thêm lại các dòng đã xóa.
+                  reset  Xóa toàn bộ sinh viên và tạo lại đúng 4 sinh viên mẫu.
+
+                CHẠY CẢ NHÓM (không tự reset dữ liệu)
+                  crud            Create, Read, Dirty Checking, Delete trên bản ghi tạm.
+                  hql             Select all, named parameter, điều kiện và order by.
+                  criteria        Criteria API lọc động + thử SQL Injection.
+                  entity-manager  Cùng thao tác READ bằng Session và EntityManager.
+
+                CHẠY TỪNG VÍ DỤ (mỗi lệnh RESET bảng về 4 mẫu trước khi chạy)
+                  crud-create   crud-read   crud-update   crud-delete
+                  hql-all       hql-name    hql-condition hql-sort
+                  criteria-all  criteria-age  criteria-dynamic  criteria-injection
+
+                VÍ DỤ
+                  .\\demo.cmd criteria-dynamic
+                  .\\demo.cmd criteria-dynamic --sql   (thêm SQL thật Hibernate sinh ra)
+
+                Tắt màu nếu terminal hiện ký tự lạ:  set NO_COLOR=1  (PowerShell: $env:NO_COLOR=1)
+                Chạy từ thư mục chứa pom.xml.""");
     }
 }

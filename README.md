@@ -72,7 +72,7 @@ Khôi phục chính xác bốn sinh viên mẫu trước buổi demo:
 .\mvnw.cmd compile exec:java "-Dexec.args=reset"
 ```
 
-**`reset` xóa toàn bộ sinh viên hiện có**, rồi thêm lại bốn bản ghi mẫu trong cùng một transaction. Id mới có thể tăng tiếp; lệnh này không cam kết đặt lại bộ đếm id.
+**`reset` xóa toàn bộ sinh viên hiện có**, rồi thêm lại bốn bản ghi mẫu với id 1–4 trong cùng một transaction. Sau khi commit, bộ đếm id được đặt lại để sinh viên thêm tiếp theo nhận id 5.
 
 Xem các lệnh được hỗ trợ:
 
@@ -138,7 +138,7 @@ Sau khi kiểm tra thành công, chạy `reset` rồi `list` để xác nhận d
 
 Nếu gặp lỗi `JAVA_HOME`, thực hiện lại bước 1. Nếu lỗi tải dependency, kiểm tra Internet hoặc cấu hình proxy Maven. Nếu H2 báo database đang được dùng, đóng kết nối database trong IDE và dừng lần chạy Java trước đó.
 
-## 8. Chạy demo CRUD, HQL và EntityManager
+## 8. Chạy demo CRUD, HQL, Criteria và EntityManager
 
 Mở PowerShell tại thư mục chứa `pom.xml` và dùng lệnh chạy demo:
 
@@ -156,10 +156,21 @@ của thao tác đang trình bày, thêm `--sql`:
 .\demo.cmd crud-update --sql
 .\demo.cmd hql-condition --sql
 .\demo.cmd entity-manager --sql
+.\demo.cmd criteria-dynamic --sql
 ```
 
 SQL khởi tạo/reset và đọc kiểm chứng không chen vào khối SQL của thao tác chính.
-`--sql` áp dụng cho các lệnh CRUD, HQL và `entity-manager`.
+`--sql` áp dụng cho mọi lệnh demo (CRUD, HQL, Criteria, `entity-manager`).
+
+Màn hình demo có màu khi chạy trong terminal (Windows Terminal, PowerShell, cmd).
+Nếu terminal hiện ký tự lạ kiểu `[96m`, tắt màu rồi chạy lại:
+
+```powershell
+$env:NO_COLOR = 1      # PowerShell; cmd dùng: set NO_COLOR=1
+.\demo.cmd criteria-dynamic
+```
+
+Trong IntelliJ, muốn có màu thì thêm biến môi trường `FORCE_COLOR=1` vào cấu hình chạy.
 
 Thay `crud-update` bằng một trong các đối số sau:
 
@@ -175,10 +186,11 @@ Thay `crud-update` bằng một trong các đối số sau:
 | `hql-name` | Truy vấn theo tên bằng named parameter. |
 | `hql-condition` | Truy vấn theo điều kiện tuổi. |
 | `hql-sort` | Sắp xếp sinh viên theo tuổi. |
-| `criteria` | Chạy toàn bộ ví dụ Criteria API (lọc động). |
+| `criteria` | Chạy toàn bộ ví dụ Criteria API (lọc động + SQL Injection). |
 | `criteria-all` | Criteria không bộ lọc, sắp xếp theo tuổi. |
 | `criteria-age` | Criteria lọc `minAge = 21`, sắp xếp giảm dần. |
 | `criteria-dynamic` | Criteria kết hợp tên chứa `'n'` và tuổi `20..22`. |
+| `criteria-injection` | Thử nhập `' or 1=1 --` vào ô tên: trả về 0 dòng, giá trị được bind. |
 | `entity-manager` | So sánh thao tác đọc bằng Session và EntityManager. |
 
 **Các lệnh `crud-*`, `hql-*` và `criteria-*` xóa toàn bộ sinh viên hiện có và tạo lại bốn mẫu

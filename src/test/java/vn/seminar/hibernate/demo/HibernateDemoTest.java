@@ -92,7 +92,8 @@ class HibernateDemoTest {
         assertEquals("An", readResult.getName());
         assertEquals(20, readResult.getAge());
         assertSamples();
-        assertTrue(seeder.findAll().getFirst().getId() > 1);
+        // reset luôn đưa id về 1..4; demo vẫn tìm sinh viên theo email, không theo id.
+        assertEquals(List.of(1L, 2L, 3L, 4L), seeder.findAll().stream().map(Student::getId).toList());
 
         crud.runUpdateDemo();
         assertEquals(21, seeder.findAll().stream()
